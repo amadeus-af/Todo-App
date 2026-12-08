@@ -5,27 +5,59 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Todo List</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #f3f4f6; margin: 0; padding: 2rem 1rem; }
-    .container { max-width: 480px; margin: 0 auto; background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
-    h1 { margin-top: 0; }
-    form { display: flex; gap: .5rem; margin-bottom: 1rem; }
-    input[type="text"] { flex: 1; padding: .5rem; border: 1px solid #ccc; border-radius: 4px; }
-    button { padding: .5rem 1rem; border: 0; border-radius: 4px; background: #2563eb; color: #fff; cursor: pointer; }
+    body { font-family: system-ui, sans-serif; background: #f3f4f6; margin: 0; padding: 2rem 1rem; font-size: 1.15rem; }
+    .container { max-width: 624px; margin: 0 auto; background: #fff; padding: 2rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+    .header { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.25rem; }
+    .title { margin: 0; font-size: 1.9rem; font-weight: 700; }
+    .add-btn { margin-left: auto; width: 1.6rem; height: 1.6rem; padding: 0; line-height: 1; font-size: 1.2rem; }
+    .add-btn.open { background: #dc2626; }
+    button { border: 0; border-radius: 4px; background: #16a34a; color: #fff; cursor: pointer; }
+    form { display: flex; gap: .5rem; margin-bottom: 1.25rem; }
+    input[type="text"] { flex: 1; padding: .6rem; font-size: 1.15rem; border: 1px solid #ccc; border-radius: 4px; }
+    form button { padding: .6rem 1rem; font-size: 1.15rem; }
     ul { list-style: none; padding: 0; margin: 0; }
-    li { padding: .5rem 0; border-bottom: 1px solid #eee; }
-    li.done { text-decoration: line-through; color: #888; }
+    li { padding: .6rem 0; border-bottom: 1px solid #eee; }
+    li label { display: flex; align-items: center; gap: .75rem; cursor: pointer; }
+    li input[type="checkbox"] { width: 1.2rem; height: 1.2rem; }
+    .completed-toggle { display: flex; justify-content: flex-end; margin-top: .25rem; }
+    .arrow-btn { background: none; color: #6b7280; padding: .25rem; display: flex; }
+    .arrow-btn svg { width: 1.2rem; height: 1.2rem; transition: transform .15s; }
+    .arrow-btn.open svg { transform: rotate(180deg); }
+    .clear-all { display: flex; justify-content: flex-end; margin-top: .75rem; }
+    .clear-all button { background: #dc2626; padding: .24rem .64rem; font-size: .76rem; }
+    .completed-title { font-size: 1.15rem; font-weight: 600; margin: .5rem 0; }
+    #history-list li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; color: #6b7280; }
+    .trash-btn { background: #dc2626; width: 1.36rem; height: 1.36rem; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .trash-btn svg { width: .8rem; height: .8rem; }
+    li.spinner-row, #history-list li.spinner-row { display: flex; justify-content: center; border-bottom: 0; }
+    .spinner { width: 1.6rem; height: 1.6rem; border: 3px solid #e5e7eb; border-top-color: #16a34a; border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hidden { display: none; }
     #status { color: #b91c1c; font-size: .9rem; min-height: 1.2em; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>Todo List</h1>
-    <form id="todo-form">
+    <div class="header">
+      <h1 class="title">Todo List</h1>
+      <button type="button" id="add-btn" class="add-btn" aria-label="Add todo">+</button>
+    </div>
+    <form id="todo-form" class="hidden">
       <input type="text" id="todo-input" placeholder="What needs to be done?" required>
-      <button type="submit">Add</button>
+      <button type="submit" aria-label="Confirm add">&#10003;</button>
     </form>
-    <div id="status"></div>
     <ul id="todo-list"></ul>
+    <div class="completed-toggle">
+      <button type="button" id="completed-btn" class="arrow-btn" aria-label="Show completed tasks" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </div>
+    <div id="completed-view" class="hidden">
+      <h2 class="completed-title">Completed tasks</h2>
+      <ul id="history-list"></ul>
+      <div class="clear-all"><button type="button" id="clear-all-btn">Clear all</button></div>
+    </div>
+    <div id="status"></div>
   </div>
 
   <script>
@@ -38,7 +70,8 @@
     const input = document.getElementById('todo-input');
     const statusEl = document.getElementById('status');
 
-    function render(todos) {
+    function render(all) {
+      const todos = all.filter(t => !t.done && !t.hidden);
       list.innerHTML = '';
       if (!todos.length) {
         list.innerHTML = '<li>No todos yet.</li>';
@@ -46,22 +79,130 @@
       }
       for (const todo of todos) {
         const li = document.createElement('li');
-        li.textContent = todo.title;
         if (todo.done) li.classList.add('done');
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = !!todo.done;
+        box.addEventListener('change', () => setDone(todo.id, box.checked, box));
+        label.append(box, document.createTextNode(todo.title));
+        li.appendChild(label);
         list.appendChild(li);
       }
     }
 
-    async function loadTodos() {
+    function showSpinner(ul) {
+      ul.innerHTML = '<li class="spinner-row"><div class="spinner" role="status" aria-label="Loading"></div></li>';
+    }
+
+    async function loadTodos(spinner = true) {
+      if (spinner) showSpinner(list);
       try {
         const res = await fetch(`${API}/getTodos`);
         if (!res.ok) throw new Error(res.status);
         render(await res.json());
         statusEl.textContent = '';
       } catch (err) {
+        list.innerHTML = '';
         statusEl.textContent = 'Failed to load todos: ' + err.message;
       }
     }
+
+    async function setDone(id, done, box) {
+      try {
+        const res = await fetch(`${API}/updateTodo`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, done })
+        });
+        if (!res.ok) throw new Error(res.status);
+        statusEl.textContent = '';
+        await loadTodos(false);
+        if (!completedView.classList.contains('hidden')) await loadHistory(false);
+      } catch (err) {
+        box.checked = !done;
+        statusEl.textContent = 'Failed to update todo: ' + err.message;
+      }
+    }
+
+    const historyList = document.getElementById('history-list');
+
+    const TRASH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>';
+
+    async function loadHistory(spinner = true) {
+      if (spinner) showSpinner(historyList);
+      try {
+        const res = await fetch(`${API}/getTodos`);
+        if (!res.ok) throw new Error(res.status);
+        // _ts is Cosmos DB's automatic last-modified time, so it reflects when the item was checked off.
+        const done = (await res.json()).filter(t => t.done && !t.hidden).sort((a, b) => b._ts - a._ts);
+        historyList.innerHTML = '';
+        if (!done.length) historyList.innerHTML = '<li>No completed items yet.</li>';
+        for (const t of done) {
+          const li = document.createElement('li');
+          const span = document.createElement('span');
+          span.textContent = t.title;
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'trash-btn';
+          del.setAttribute('aria-label', 'Remove from view');
+          del.innerHTML = TRASH_ICON;
+          del.addEventListener('click', () => hideTodo(t.id));
+          li.append(span, del);
+          historyList.appendChild(li);
+        }
+        statusEl.textContent = '';
+      } catch (err) {
+        historyList.innerHTML = '';
+        statusEl.textContent = 'Failed to load completed tasks: ' + err.message;
+      }
+    }
+
+    async function hideTodo(id) {
+      try {
+        const res = await fetch(`${API}/hideTodo`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id })
+        });
+        if (!res.ok) throw new Error(res.status);
+        await loadHistory(false);
+      } catch (err) {
+        statusEl.textContent = 'Failed to remove todo: ' + err.message;
+      }
+    }
+
+    document.getElementById('clear-all-btn').addEventListener('click', async () => {
+      try {
+        const res = await fetch(`${API}/hideAllCompleted`, { method: 'POST' });
+        if (!res.ok) throw new Error(res.status);
+        await loadHistory(false);
+      } catch (err) {
+        statusEl.textContent = 'Failed to clear completed tasks: ' + err.message;
+      }
+    });
+
+    const completedView = document.getElementById('completed-view');
+    const completedBtn = document.getElementById('completed-btn');
+    completedBtn.addEventListener('click', () => {
+      const open = completedView.classList.toggle('hidden') === false;
+      completedBtn.classList.toggle('open', open);
+      completedBtn.setAttribute('aria-expanded', open);
+      if (open) loadHistory();
+    });
+
+    const addBtn = document.getElementById('add-btn');
+    function setFormOpen(open) {
+      form.classList.toggle('hidden', !open);
+      addBtn.classList.toggle('open', open);
+      addBtn.innerHTML = open ? '&times;' : '+';
+      addBtn.setAttribute('aria-label', open ? 'Cancel adding todo' : 'Add todo');
+      if (open) input.focus(); else input.value = '';
+    }
+
+    document.getElementById('add-btn').addEventListener('click', () => {
+      setFormOpen(form.classList.contains('hidden'));
+    });
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -74,8 +215,8 @@
           body: JSON.stringify({ title })
         });
         if (!res.ok) throw new Error(res.status);
-        input.value = '';
-        await loadTodos();
+        setFormOpen(false);
+        await loadTodos(false);
       } catch (err) {
         statusEl.textContent = 'Failed to add todo: ' + err.message;
       }
