@@ -1,17 +1,13 @@
 const { app } = require('@azure/functions');
-const { CosmosClient } = require('@azure/cosmos');
-const { randomUUID } = require('crypto');
-
-const client = new CosmosClient(process.env.CosmosDBConnection);
-const container = client.database('TodoDB').container('Items');
+const db = require('../db');
 
 app.http('addTodo', {
     methods: ['POST'],
     authLevel: 'anonymous',
     handler: async (request) => {
         const body = await request.json();
-        const item = { id: randomUUID(), title: body.title, done: false };
-        await container.items.create(item);
-        return { status: 201, jsonBody: item };
+        const [result] = await db.query('INSERT INTO todos (title) VALUES (?)', [body.title]);
+        const [rows] = await db.query('SELECT * FROM todos WHERE id = ?', [result.insertId]);
+        return { status: 201, jsonBody: rows[0] };
     }
 });

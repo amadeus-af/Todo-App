@@ -1,8 +1,5 @@
 const { app } = require('@azure/functions');
-const { CosmosClient } = require('@azure/cosmos');
-
-const client = new CosmosClient(process.env.CosmosDBConnection);
-const container = client.database('TodoDB').container('Items');
+const db = require('../db');
 
 // POST /api/updateTodo  { id, done }
 app.http('updateTodo', {
@@ -14,11 +11,9 @@ app.http('updateTodo', {
             return { status: 400, jsonBody: { error: 'id and boolean done are required' } };
         }
 
-        const { resource: todo } = await container.item(id, id).read();
-        if (!todo) return { status: 404, jsonBody: { error: 'Not found' } };
-
-        todo.done = done;
-        await container.item(id, id).replace(todo);
-        return { jsonBody: todo };
+        await db.query('UPDATE todos SET done = ?, completedAt = ? WHERE id = ?', [done, done ? new Date() : null, id]);
+        const [rows] = await db.query('SELECT * FROM todos WHERE id = ?', [id]);
+        if (!rows.length) return { status: 404, jsonBody: { error: 'Not found' } };
+        return { jsonBody: rows[0] };
     }
 });

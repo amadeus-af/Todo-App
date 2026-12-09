@@ -84,7 +84,7 @@
     <div id="completed-view" class="hidden">
       <div class="completed-header">
         <h2 class="completed-title">Completed tasks</h2>
-        <button type="button" id="clear-all-btn" class="clear-all-btn">Clear all</button>
+        <button type="button" id="clear-all-btn" class="clear-all-btn hidden">Clear all</button>
       </div>
       <ul id="history-list"></ul>
     </div>
@@ -170,18 +170,23 @@
     }
 
     const historyList = document.getElementById('history-list');
+    const clearAllBtn = document.getElementById('clear-all-btn');
 
     const TRASH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>';
 
     async function loadHistory(spinner = true) {
-      if (spinner) showSpinner(historyList);
+      if (spinner) {
+        showSpinner(historyList);
+        clearAllBtn.classList.add('hidden');
+      }
       try {
         const res = await fetch(`${API}/getTodos`);
         if (!res.ok) throw new Error(res.status);
-        // _ts is Cosmos DB's automatic last-modified time, so it reflects when the item was checked off.
-        const done = (await res.json()).filter(t => t.done && !t.hidden).sort((a, b) => b._ts - a._ts);
+        // completedAt is set by updateTodo when the item is checked off.
+        const done = (await res.json()).filter(t => t.done && !t.hidden).sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
         historyList.innerHTML = '';
         if (!done.length) historyList.innerHTML = '<li>No completed items yet.</li>';
+        clearAllBtn.classList.toggle('hidden', !done.length);
         for (const t of done) {
           const li = document.createElement('li');
           const span = document.createElement('span');
@@ -198,6 +203,7 @@
         statusEl.textContent = '';
       } catch (err) {
         historyList.innerHTML = '';
+        clearAllBtn.classList.add('hidden');
         statusEl.textContent = 'Failed to load completed tasks: ' + err.message;
       }
     }
@@ -216,7 +222,7 @@
       }
     }
 
-    document.getElementById('clear-all-btn').addEventListener('click', async () => {
+    clearAllBtn.addEventListener('click', async () => {
       try {
         const res = await fetch(`${API}/hideAllCompleted`, { method: 'POST' });
         if (!res.ok) throw new Error(res.status);

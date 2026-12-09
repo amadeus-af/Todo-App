@@ -1,10 +1,7 @@
 const { app } = require('@azure/functions');
-const { CosmosClient } = require('@azure/cosmos');
+const db = require('../db');
 
-const client = new CosmosClient(process.env.CosmosDBConnection);
-const container = client.database('TodoDB').container('Items');
-
-// POST /api/hideTodo  { id }  -> soft delete: the item stays in the database, flagged hidden.
+// POST /api/hideTodo  { id }  -> soft delete: the row stays in the database, flagged hidden.
 app.http('hideTodo', {
     methods: ['POST'],
     authLevel: 'anonymous',
@@ -12,11 +9,9 @@ app.http('hideTodo', {
         const { id } = await request.json();
         if (!id) return { status: 400, jsonBody: { error: 'id is required' } };
 
-        const { resource: todo } = await container.item(id, id).read();
-        if (!todo) return { status: 404, jsonBody: { error: 'Not found' } };
-
-        todo.hidden = true;
-        await container.item(id, id).replace(todo);
-        return { jsonBody: todo };
+        await db.query('UPDATE todos SET hidden = TRUE WHERE id = ?', [id]);
+        const [rows] = await db.query('SELECT * FROM todos WHERE id = ?', [id]);
+        if (!rows.length) return { status: 404, jsonBody: { error: 'Not found' } };
+        return { jsonBody: rows[0] };
     }
 });

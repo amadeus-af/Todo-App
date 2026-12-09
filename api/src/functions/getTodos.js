@@ -1,14 +1,11 @@
 const { app } = require('@azure/functions');
-const { CosmosClient } = require('@azure/cosmos');
-
-const client = new CosmosClient(process.env.CosmosDBConnection);
-const container = client.database('TodoDB').container('Items');
+const db = require('../db');
 
 app.http('getTodos', {
     methods: ['GET'],
     authLevel: 'anonymous',
     handler: async () => {
-        const { resources } = await container.items.readAll().fetchAll();
-        return { jsonBody: resources };
+        const [rows] = await db.query('SELECT * FROM todos ORDER BY createdAt DESC, id DESC');
+        return { jsonBody: rows };
     }
 });
